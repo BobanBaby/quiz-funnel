@@ -10,7 +10,7 @@ import {
   mapAnswersToProducts,
 } from '../src/quizEngine.js';
 import { computeFunnelMetrics } from '../src/analyticsStore.js';
-import { createAppServer } from '../src/server.js';
+import { createAppServer } from '../src/localServer.js';
 
 describe('Amrutveni Conditional Quiz Engine', () => {
   it('routes adult/teen audiences to concern and skips junior_need', () => {
