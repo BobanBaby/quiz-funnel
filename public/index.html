@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Amrutveni Hair Care — Routine Finder & Drop-Off Tracker</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="top-nav">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <div>
+            <div class="brand-name">Amrutveni</div>
+            <div class="brand-sub">Hair Care Routine Finder</div>
+          </div>
+        </div>
+
+        <nav class="view-tabs" role="tablist" aria-label="View switcher">
+          <button
+            id="tab-quiz"
+            class="tab-btn active"
+            role="tab"
+            aria-selected="true"
+            type="button"
+          >
+            Quiz
+          </button>
+          <button
+            id="tab-analytics"
+            class="tab-btn"
+            role="tab"
+            aria-selected="false"
+            type="button"
+          >
+            Drop-Offs
+          </button>
+        </nav>
+      </header>
+
+      <main class="main-content">
+        <!-- QUIZ VIEW -->
+        <section id="quiz-view" class="view active" aria-label="Quiz funnel">
+          <div id="quiz-progress-wrap" class="progress-wrap">
+            <div class="progress-meta">
+              <button id="btn-back" class="back-btn" type="button" hidden>
+                <span aria-hidden="true">←</span> Back
+              </button>
+              <span id="step-counter" class="step-counter">Step 1 of 5</span>
+              <span id="track-pill" class="track-pill" hidden></span>
+            </div>
+            <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20">
+              <div id="progress-fill" class="progress-fill" style="width: 20%"></div>
+            </div>
+          </div>
+
+          <div id="question-stage" class="question-stage"></div>
+          <div id="results-stage" class="results-stage" hidden></div>
+        </section>
+
+        <!-- ANALYTICS VIEW -->
+        <section id="analytics-view" class="view" aria-label="Drop-off analytics" hidden>
+          <div class="analytics-header">
+            <div>
+              <h1 class="analytics-title">Funnel Drop-Off Tracker</h1>
+              <p class="analytics-sub">Live per-question reach, abandonment, and conditional routing</p>
+            </div>
+            <div class="analytics-actions">
+              <button id="btn-simulate" class="btn-secondary" type="button">+40 Sim</button>
+              <button id="btn-reset" class="btn-ghost" type="button">Reset</button>
+            </div>
+          </div>
+
+          <div id="kpi-grid" class="kpi-grid"></div>
+          <div id="bottleneck-banner" class="bottleneck-banner" hidden></div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Per-Question Drop-Off Rate</h2>
+              <span id="total-events-badge" class="muted-badge">0 events</span>
+            </div>
+            <div id="dropoff-list" class="dropoff-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Conditional Path & Top Products</h2>
+            </div>
+            <div id="branch-summary" class="branch-summary"></div>
+            <div id="top-products-list" class="top-products-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "mobile-quiz-funnel",
+  "version": "1.0.0",
+  "description": "Mobile-first quiz funnel with conditional product mapping and per-question drop-off tracking",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
