@@ -3,7 +3,7 @@ import {
   getNextQuestion,
   getPreviousQuestion,
   mapAnswersToProducts,
-} from '/src/quizEngine.js';
+} from '/quizEngine.js';
 
 const state = {
   sessionId: createSessionId(),
