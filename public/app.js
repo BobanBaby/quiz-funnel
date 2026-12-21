@@ -413,18 +413,22 @@ el.btnBack.addEventListener('click', () => {
 
 el.btnSimulate.addEventListener('click', async () => {
   el.btnSimulate.disabled = true;
-  await fetch('/api/analytics/simulate', {
+  const res = await fetch('/api/analytics/simulate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ count: 40 }),
   });
-  await loadAnalytics();
+  const data = await res.json();
+  if (data?.metrics) renderAnalytics(data.metrics);
+  else await loadAnalytics();
   el.btnSimulate.disabled = false;
 });
 
 el.btnReset.addEventListener('click', async () => {
-  await fetch('/api/analytics/reset', { method: 'POST' });
-  await loadAnalytics();
+  const res = await fetch('/api/analytics/reset', { method: 'POST' });
+  const data = await res.json();
+  if (data?.metrics) renderAnalytics(data.metrics);
+  else await loadAnalytics();
 });
 
 // Track abandonment when user leaves mid-quiz
