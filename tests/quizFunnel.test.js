@@ -13,12 +13,19 @@ import { computeFunnelMetrics } from '../src/analyticsStore.js';
 import { createAppServer } from '../src/localServer.js';
 
 describe('Amrutveni Conditional Quiz Engine', () => {
-  it('routes adult/teen audiences to concern and skips junior_need', () => {
-    const answers = { audience: 'women' };
+  it('routes adult/teen hair_fall to scalp_condition and skips junior_need', () => {
+    const answers = { audience: 'women', concern: 'hair_fall' };
     const activeIds = getActiveQuestions(answers).map((q) => q.id);
-    assert.deepEqual(activeIds, ['audience', 'concern', 'pack_preference', 'budget']);
+    assert.deepEqual(activeIds, ['audience', 'concern', 'scalp_condition', 'pack_preference', 'budget']);
     assert.equal(getNextQuestion('audience', answers)?.id, 'concern');
-    assert.equal(getPreviousQuestion('pack_preference', answers)?.id, 'concern');
+    assert.equal(getNextQuestion('concern', answers)?.id, 'scalp_condition');
+    assert.equal(getPreviousQuestion('pack_preference', answers)?.id, 'scalp_condition');
+
+    const dandruffOnly = { audience: 'women', concern: 'dandruff' };
+    assert.deepEqual(
+      getActiveQuestions(dandruffOnly).map((q) => q.id),
+      ['audience', 'concern', 'pack_preference', 'budget']
+    );
   });
 
   it('routes junior audience to junior_need and skips concern', () => {
@@ -56,6 +63,15 @@ describe('Amrutveni Conditional Quiz Engine', () => {
     });
     assert.equal(juniorLice.heroProduct.id, 'AMR-KIT-KID-LQITNCTR');
     assert.equal(juniorLice.bundlePrice, 425);
+
+    const flakyHairFall = mapAnswersToProducts({
+      audience: 'women',
+      concern: 'hair_fall',
+      scalp_condition: 'flaky_dandruff',
+      pack_preference: 'starter_kit',
+      budget: '400_to_1100',
+    });
+    assert.ok(flakyHairFall.products.some((p) => p.id === 'AMR-TRT-DQIT-050'));
   });
 });
 
@@ -105,6 +121,10 @@ describe('Drop-Off Rate Tracking', () => {
     assert.equal(qConcern.explicitAbandons, 1);
 
     assert.equal(metrics.summary.highestDropOffQuestion.questionId, 'concern');
+
+    const desktopOnly = computeFunnelMetrics(events, { deviceFilter: 'desktop' });
+    assert.equal(desktopOnly.summary.totalSessions, 0);
+    assert.equal(desktopOnly.summary.deviceCounts.mobile, 2);
   });
 });
 

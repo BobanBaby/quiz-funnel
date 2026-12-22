@@ -91,6 +91,30 @@ export const QUESTIONS = [
     ],
   },
   {
+    id: 'scalp_condition',
+    stepLabel: 'Scalp Condition',
+    title: 'What does your scalp feel like?',
+    subtitle: 'Conditional check to pair targeted clarifying or anti-dandruff support.',
+    condition: (answers) => answers.audience !== 'junior' && answers.concern === 'hair_fall',
+    options: [
+      {
+        value: 'clean_normal',
+        label: 'Normal / Balanced Scalp',
+        description: 'No major flaking or excess oiliness between washes',
+      },
+      {
+        value: 'flaky_dandruff',
+        label: 'Flaky, Itchy, or Dandruff-Prone',
+        description: 'Visible flakes or scalp itchiness alongside hair fall',
+      },
+      {
+        value: 'hard_water',
+        label: 'Oily or Hard-Water Buildup',
+        description: 'Roots feel coated or heavy after washing in borewell/hard water',
+      },
+    ],
+  },
+  {
     id: 'pack_preference',
     stepLabel: 'Routine Format',
     title: 'How would you like to start your routine?',
@@ -432,9 +456,33 @@ export function mapAnswersToProducts(answers = {}) {
   const heroProduct = scored[0];
   const selected = [heroProduct];
 
+  // Add co-occurring scalp companion when hair_fall + dandruff or hard-water buildup
+  const scalpCondition = answers.scalp_condition;
+  if (concern === 'hair_fall' && scalpCondition === 'flaky_dandruff') {
+    const dandroqit = PRODUCTS.find((p) => p.id === 'AMR-TRT-DQIT-050');
+    if (dandroqit && !selected.some((p) => p.id === dandroqit.id)) {
+      selected.push({
+        ...dandroqit,
+        rawScore: 88,
+        score: 88,
+        reasons: ['Paired for flaky/dandruff-prone scalp'],
+      });
+    }
+  } else if (concern === 'hair_fall' && scalpCondition === 'hard_water') {
+    const cleanser = PRODUCTS.find((p) => p.id === 'AMR-CLN-A-100');
+    if (cleanser && !selected.some((p) => p.id === cleanser.id || p.id.includes('KIT'))) {
+      selected.push({
+        ...cleanser,
+        rawScore: 86,
+        score: 86,
+        reasons: ['Bio-chelators for hard-water buildup'],
+      });
+    }
+  }
+
   // Add a complementary cleanser/treatment if hero is a single item and not already a combo kit
   const isKit = heroProduct.id.startsWith('AMR-KIT-');
-  if (!isKit && packPref !== 'trial') {
+  if (!isKit && packPref !== 'trial' && selected.length === 1) {
     const companion = scored.find(
       (p) =>
         p.id !== heroProduct.id &&

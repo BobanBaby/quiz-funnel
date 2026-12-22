@@ -67,9 +67,16 @@
               <p class="analytics-sub">Live per-question reach, abandonment, and conditional routing</p>
             </div>
             <div class="analytics-actions">
+              <button id="btn-export-csv" class="btn-secondary" type="button">CSV</button>
               <button id="btn-simulate" class="btn-secondary" type="button">+40 Sim</button>
               <button id="btn-reset" class="btn-ghost" type="button">Reset</button>
             </div>
+          </div>
+
+          <div class="filter-pills" role="group" aria-label="Device filter">
+            <button class="filter-pill active" data-device="all" type="button">All Devices</button>
+            <button class="filter-pill" data-device="mobile" type="button">Mobile</button>
+            <button class="filter-pill" data-device="desktop" type="button">Desktop</button>
           </div>
 
           <div id="kpi-grid" class="kpi-grid"></div>

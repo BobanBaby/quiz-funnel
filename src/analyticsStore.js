@@ -68,8 +68,45 @@ export class AnalyticsStore {
     this.save();
   }
 
-  getMetrics() {
-    return computeFunnelMetrics(this.events);
+  getMetrics({ deviceFilter = 'all' } = {}) {
+    return computeFunnelMetrics(this.events, { deviceFilter });
+  }
+
+  async syncFromRemote() {
+    const url = process.env.UPSTASH_REDIS_REST_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    if (!url || !token) return;
+    try {
+      const res = await fetch(`${url}/get/amrutveni_quiz_events`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.result) {
+        const parsed = JSON.parse(data.result);
+        if (Array.isArray(parsed)) this.events = parsed;
+      }
+    } catch {
+      // Fallback to local/tmp events
+    }
+  }
+
+  async persistToRemote() {
+    const url = process.env.UPSTASH_REDIS_REST_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    if (!url || !token) return;
+    try {
+      await fetch(`${url}/set/amrutveni_quiz_events`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(this.events),
+      });
+    } catch {
+      // Non-blocking remote persistence
+    }
   }
 
   simulateSessions(count = 40) {
@@ -78,6 +115,7 @@ export class AnalyticsStore {
       audience: 0.07,
       junior_need: 0.11,
       concern: 0.15,
+      scalp_condition: 0.12,
       pack_preference: 0.13,
       budget: 0.24,
     };
@@ -175,12 +213,27 @@ export class AnalyticsStore {
 /**
  * Compute per-question drop-off rates, branch splits, and conversion KPIs.
  */
-export function computeFunnelMetrics(events = []) {
+export function computeFunnelMetrics(events = [], { deviceFilter = 'all' } = {}) {
+  const sessionDevices = new Map();
+  const deviceCounts = { mobile: 0, desktop: 0 };
+
+  for (const ev of events) {
+    if (ev?.type === 'quiz_started' && ev.sessionId && !sessionDevices.has(ev.sessionId)) {
+      const dev = ev.deviceType === 'mobile' ? 'mobile' : 'desktop';
+      sessionDevices.set(ev.sessionId, dev);
+      deviceCounts[dev]++;
+    }
+  }
+
+  const filteredEvents =
+    deviceFilter === 'mobile' || deviceFilter === 'desktop'
+      ? events.filter((ev) => sessionDevices.get(ev?.sessionId) === deviceFilter)
+      : events;
+
   const startedSessions = new Set();
   const completedSessions = new Set();
   const ctaSessions = new Set();
   const completionDurations = [];
-  const deviceCounts = { mobile: 0, desktop: 0 };
 
   // Per-question tracking using unique session Sets
   const questionStats = {};
@@ -202,15 +255,11 @@ export function computeFunnelMetrics(events = []) {
   const productRecCounts = new Map();
   const branchCounts = { adult_teen: 0, junior: 0 };
 
-  for (const ev of events) {
+  for (const ev of filteredEvents) {
     if (!ev || !ev.sessionId) continue;
 
     if (ev.type === 'quiz_started') {
-      if (!startedSessions.has(ev.sessionId)) {
-        startedSessions.add(ev.sessionId);
-        if (ev.deviceType === 'mobile') deviceCounts.mobile++;
-        else deviceCounts.desktop++;
-      }
+      startedSessions.add(ev.sessionId);
     } else if (ev.type === 'question_viewed') {
       startedSessions.add(ev.sessionId);
       const stat = questionStats[ev.questionId];

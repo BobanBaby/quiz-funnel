@@ -66,7 +66,8 @@ export function createAppServer({ dataFilePath = DEFAULT_DATA_FILE } = {}) {
       }
 
       if (req.method === 'GET' && pathname === '/api/analytics') {
-        return sendJson(res, 200, store.getMetrics());
+        const deviceFilter = url.searchParams.get('device') || 'all';
+        return sendJson(res, 200, store.getMetrics({ deviceFilter }));
       }
 
       if (req.method === 'POST' && pathname === '/api/analytics/simulate') {

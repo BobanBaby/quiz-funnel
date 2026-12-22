@@ -14,6 +14,8 @@ const state = {
   completed: false,
   ctaClicked: false,
   viewedQuestions: new Set(),
+  deviceFilter: 'all',
+  latestMetrics: null,
 };
 
 const el = {
@@ -30,6 +32,8 @@ const el = {
   resultsStage: document.getElementById('results-stage'),
   btnSimulate: document.getElementById('btn-simulate'),
   btnReset: document.getElementById('btn-reset'),
+  btnExportCsv: document.getElementById('btn-export-csv'),
+  filterPills: document.querySelectorAll('.filter-pill'),
   kpiGrid: document.getElementById('kpi-grid'),
   bottleneckBanner: document.getElementById('bottleneck-banner'),
   dropoffList: document.getElementById('dropoff-list'),
@@ -80,6 +84,10 @@ function startNewQuizSession() {
   state.completed = false;
   state.ctaClicked = false;
   state.viewedQuestions.clear();
+
+  if (window.location.search) {
+    window.history.replaceState({}, '', window.location.pathname);
+  }
 
   trackEvent({
     type: 'quiz_started',
@@ -165,10 +173,16 @@ function renderQuiz() {
 async function handleAnswer(questionId, value) {
   const timeSpentMs = Math.max(0, Date.now() - state.questionStartMs);
 
-  // Clear downstream conditional answer if user switched branch at Q1
+  // Clear downstream conditional answers if user switched branch
   if (questionId === 'audience') {
-    if (value === 'junior') delete state.answers.concern;
-    else delete state.answers.junior_need;
+    if (value === 'junior') {
+      delete state.answers.concern;
+      delete state.answers.scalp_condition;
+    } else {
+      delete state.answers.junior_need;
+    }
+  } else if (questionId === 'concern' && value !== 'hair_fall') {
+    delete state.answers.scalp_condition;
   }
 
   state.answers[questionId] = value;
@@ -189,7 +203,7 @@ async function handleAnswer(questionId, value) {
   }
 }
 
-function renderResults() {
+function renderResults({ skipTracking = false } = {}) {
   state.completed = true;
   el.progressWrap.hidden = true;
   el.questionStage.hidden = true;
@@ -197,12 +211,22 @@ function renderResults() {
 
   const rec = mapAnswersToProducts(state.answers);
 
-  trackEvent({
-    type: 'quiz_completed',
-    heroProductId: rec.heroProduct?.id ?? null,
-    productIds: rec.products.map((p) => p.id),
-    totalDurationMs: Date.now() - state.quizStartMs,
-  });
+  // Persist shareable URL params
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(state.answers)) {
+    if (v) params.set(k, v);
+  }
+  const shareUrl = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+  window.history.replaceState({}, '', `?${params.toString()}`);
+
+  if (!skipTracking) {
+    trackEvent({
+      type: 'quiz_completed',
+      heroProductId: rec.heroProduct?.id ?? null,
+      productIds: rec.products.map((p) => p.id),
+      totalDurationMs: Date.now() - state.quizStartMs,
+    });
+  }
 
   el.resultsStage.innerHTML = `
     <div class="results-hero">
@@ -240,7 +264,7 @@ function renderResults() {
       )
       .join('')}
 
-    <div class="cta-box">
+    <div class="sticky-cta-bar">
       <div class="cta-price-row">
         <span>Total MRP (${rec.routineSize} ${rec.routineSize === 1 ? 'item' : 'items'})</span>
         <div>
@@ -251,10 +275,21 @@ function renderResults() {
         Order Amrutveni Regimen · ${formatInr(rec.bundlePrice)}
       </button>
       <div class="retake-wrap">
+        <button id="btn-share-link" class="btn-ghost" type="button">Copy Regimen Link</button>
         <button id="btn-retake" class="btn-ghost" type="button">Retake Quiz</button>
       </div>
     </div>
   `;
+
+  const shareBtn = document.getElementById('btn-share-link');
+  shareBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      shareBtn.textContent = 'Link Copied ✓';
+    } catch {
+      shareBtn.textContent = 'Copy URL from Address Bar';
+    }
+  });
 
   const claimBtn = document.getElementById('btn-claim-bundle');
   claimBtn.addEventListener('click', () => {
@@ -276,12 +311,13 @@ function renderResults() {
 }
 
 async function loadAnalytics() {
-  const res = await fetch('/api/analytics');
+  const res = await fetch(`/api/analytics?device=${encodeURIComponent(state.deviceFilter)}`);
   const data = await res.json();
   renderAnalytics(data);
 }
 
 function renderAnalytics(data) {
+  state.latestMetrics = data;
   const { summary, questions, topProducts, totalEvents } = data;
   el.totalEventsBadge.textContent = `${totalEvents} events`;
 
@@ -342,6 +378,7 @@ function renderAnalytics(data) {
               <span>Reached: <strong>${q.reached}</strong> · Answered: <strong>${q.answered}</strong> · Dropped: <strong>${q.droppedOff}</strong></span>
               <span>${sec}</span>
             </div>
+            ${renderAnswerDistribution(q.answerCounts, q.answered)}
           </div>
         `;
       })
@@ -349,8 +386,8 @@ function renderAnalytics(data) {
   }
 
   el.branchSummary.innerHTML = `
-    <div class="branch-chip">Adult / Teen Track: <strong>${summary.branchCounts.adult_teen}</strong></div>
-    <div class="branch-chip">Junior Track: <strong>${summary.branchCounts.junior}</strong></div>
+    <div class="branch-chip">Adult / Teen: <strong>${summary.branchCounts.adult_teen}</strong> · Junior: <strong>${summary.branchCounts.junior}</strong></div>
+    <div class="branch-chip">Mobile: <strong>${summary.deviceCounts.mobile}</strong> · Desktop: <strong>${summary.deviceCounts.desktop}</strong></div>
   `;
 
   if (!topProducts.length) {
@@ -385,6 +422,21 @@ function switchTab(tab) {
   if (!isQuiz) {
     loadAnalytics();
   }
+}
+
+function renderAnswerDistribution(answerCounts = {}, totalAnswered = 0) {
+  const entries = Object.entries(answerCounts).filter(([, count]) => count > 0);
+  if (!entries.length || totalAnswered === 0) return '';
+  return `
+    <div class="option-dist">
+      ${entries
+        .map(([val, count]) => {
+          const pct = Math.round((count / totalAnswered) * 100);
+          return `<span class="option-dist-chip">${escapeHtml(val)}: <strong>${count}</strong> (${pct}%)</span>`;
+        })
+        .join('')}
+    </div>
+  `;
 }
 
 function formatInr(amount) {
@@ -431,6 +483,37 @@ el.btnReset.addEventListener('click', async () => {
   else await loadAnalytics();
 });
 
+el.filterPills.forEach((pill) => {
+  pill.addEventListener('click', () => {
+    state.deviceFilter = pill.dataset.device || 'all';
+    el.filterPills.forEach((p) => p.classList.toggle('active', p === pill));
+    loadAnalytics();
+  });
+});
+
+el.btnExportCsv.addEventListener('click', () => {
+  const metrics = state.latestMetrics;
+  if (!metrics?.questions?.length) return;
+  const header = ['QuestionID', 'StepLabel', 'Conditional', 'Reached', 'Answered', 'DroppedOff', 'DropOffRatePct', 'AvgTimeSec'];
+  const rows = metrics.questions.map((q) => [
+    q.questionId,
+    `"${q.stepLabel.replaceAll('"', '""')}"`,
+    q.isConditional ? 'Yes' : 'No',
+    q.reached,
+    q.answered,
+    q.droppedOff,
+    q.dropOffRate,
+    q.avgTimeMs ? (q.avgTimeMs / 1000).toFixed(1) : '0',
+  ]);
+  const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `amrutveni-dropoff-${state.deviceFilter}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
 // Track abandonment when user leaves mid-quiz
 window.addEventListener('pagehide', () => {
   if (!state.completed && state.currentQuestionId) {
@@ -444,5 +527,13 @@ window.addEventListener('pagehide', () => {
   }
 });
 
-// Boot
-startNewQuizSession();
+// Boot: restore shareable results if query params present, otherwise start new session
+const urlParams = new URLSearchParams(window.location.search);
+if (urlParams.get('audience') && urlParams.get('budget')) {
+  for (const [k, v] of urlParams.entries()) {
+    state.answers[k] = v;
+  }
+  renderResults({ skipTracking: true });
+} else {
+  startNewQuizSession();
+}
